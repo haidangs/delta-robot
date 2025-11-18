@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bảng Điều Khiển Robot Delta</title>
+    <link rel="stylesheet" href="css/style.css">
+    <!-- MQTT.js library for remote control -->
+    <script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <h1>Delta Robot Control Panel</h1>
+                <p class="header-subtitle">Precision Control & Monitoring</p>
+            </div>
+            <div class="connection-status">
+                <div class="status-indicator" id="statusIndicator"></div>
+                <span id="connectionStatus" class="status-disconnected">Disconnected</span>
+                <span id="ipAddress" class="ip-address">-</span>
+                <span id="connectionType" class="connection-type"></span>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Left Panel: Control -->
+            <div class="control-panel">
+                <h2>Control</h2>
+                
+                <!-- Mode Selection -->
+                <div class="control-section mode-selection">
+                    <h3>Operation Mode</h3>
+                    <div class="mode-toggle">
+                        <button id="modeAuto" onclick="setMode('auto')" class="mode-btn active">Auto</button>
+                        <button id="modeManual" onclick="setMode('manual')" class="mode-btn">Manual</button>
+                    </div>
+                    <div id="currentMode" class="current-mode">Mode: <span>Auto</span></div>
+                </div>
+
+                <!-- AUTO MODE - Chế độ tự động -->
+                <div id="autoModeControls" class="mode-controls">
+                    <!-- Sequence Control -->
+                    <div class="control-section">
+                        <h3>Sequence Control</h3>
+                        <p class="section-description">
+                            Automatic color detection and object sorting
+                        </p>
+                        <div class="sequence-buttons">
+                            <button onclick="startSequence()" class="btn-start">Start</button>
+                            <button onclick="stopSequence()" class="btn-stop">Stop</button>
+                            <button onclick="pauseSequence()" class="btn-pause">Pause</button>
+                            <button onclick="resumeSequence()" class="btn-resume">Resume</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MANUAL MODE - Chế độ thủ công -->
+                <div id="manualModeControls" class="mode-controls" style="display: none;">
+                    <!-- Preset Positions -->
+                    <div class="control-section">
+                        <h3>Quick Positions</h3>
+                        <div class="preset-buttons">
+                            <button onclick="goToPreset('home')" class="btn-preset">Home</button>
+                            <button onclick="goToPreset('pick')" class="btn-preset">Pick</button>
+                            <button onclick="goToPreset('red')" class="btn-preset btn-red">Red Drop</button>
+                            <button onclick="goToPreset('blue')" class="btn-preset btn-blue">Blue Drop</button>
+                        </div>
+                    </div>
+
+                    <!-- Position Control -->
+                    <div class="control-section">
+                        <h3>Position Control</h3>
+                        <div class="absolute-position">
+                            <h4>Move To Position</h4>
+                            <div class="position-inputs">
+                                <input type="number" id="posX" placeholder="X (mm)" step="0.1">
+                                <input type="number" id="posY" placeholder="Y (mm)" step="0.1">
+                                <input type="number" id="posZ" placeholder="Z (mm)" step="0.1">
+                            </div>
+                            <button onclick="moveToPosition()" class="btn-primary">Move</button>
+                        </div>
+                    </div>
+
+                    <!-- Jog Control -->
+                    <div class="control-section">
+                        <h3>Axis Movement</h3>
+                        <div class="jog-control">
+                            <div class="axis-control">
+                                <label>X Axis:</label>
+                                <div class="axis-buttons">
+                                    <button onclick="jog('x', -1)" class="btn-jog">X-</button>
+                                    <button onclick="jog('x', 1)" class="btn-jog">X+</button>
+                                </div>
+                            </div>
+                            <div class="axis-control">
+                                <label>Y Axis:</label>
+                                <div class="axis-buttons">
+                                    <button onclick="jog('y', -1)" class="btn-jog">Y-</button>
+                                    <button onclick="jog('y', 1)" class="btn-jog">Y+</button>
+                                </div>
+                            </div>
+                            <div class="axis-control">
+                                <label>Z Axis:</label>
+                                <div class="axis-buttons">
+                                    <button onclick="jog('z', -1)" class="btn-jog">Z-</button>
+                                    <button onclick="jog('z', 1)" class="btn-jog">Z+</button>
+                                </div>
+                            </div>
+                            <div class="step-selector">
+                                <label>Step Size:</label>
+                                <select id="stepSize">
+                                    <option value="1">1mm</option>
+                                    <option value="5">5mm</option>
+                                    <option value="10" selected>10mm</option>
+                                    <option value="25">25mm</option>
+                                    <option value="50">50mm</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Relay Control -->
+                    <div class="control-section">
+                        <h3>Vacuum Control</h3>
+                        <div class="relay-control">
+                            <div class="relay-status">
+                                <label>Status:</label>
+                                <span id="relayStatus" class="relay-status-text">OFF</span>
+                            </div>
+                            <div class="relay-buttons">
+                                <button id="relayOnBtn" onclick="setRelay(true)" class="btn-success">ON</button>
+                                <button id="relayOffBtn" onclick="setRelay(false)" class="btn-danger">OFF</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- System Control -->
+                <div class="control-section">
+                    <h3>System Control</h3>
+                    <button onclick="homeRobot()" class="btn-home">Home Position</button>
+                    <button onclick="emergencyStop()" class="btn-danger">Emergency Stop</button>
+                </div>
+            </div>
+
+            <!-- Right Panel: Display -->
+            <div class="display-panel">
+                <!-- Status Overview -->
+                <div class="status-section">
+                    <h2>Status</h2>
+                    <div class="status-grid">
+                        <div class="status-item">
+                            <label>Robot State</label>
+                            <span id="robotState">-</span>
+                        </div>
+                        <div class="status-item">
+                            <label>Uptime</label>
+                            <span id="uptime">00:00:00</span>
+                        </div>
+                        <div class="status-item">
+                            <label>WiFi Signal</label>
+                            <span id="wifiRSSI">-</span>
+                        </div>
+                    </div>
+                    <div id="homedWarning" class="warning-box" style="display: none;">
+                        Warning: Robot not homed. Please home before movement.
+                    </div>
+                </div>
+
+                <!-- Position Display -->
+                <div class="position-section">
+                    <h3>Current Position</h3>
+                    <div class="position-display">
+                        <div class="position-item">
+                            <label>X:</label>
+                            <span id="currentX">0.0</span> mm
+                        </div>
+                        <div class="position-item">
+                            <label>Y:</label>
+                            <span id="currentY">0.0</span> mm
+                        </div>
+                        <div class="position-item">
+                            <label>Z:</label>
+                            <span id="currentZ">-300.0</span> mm
+                        </div>
+                    </div>
+                    <div class="angles-display">
+                        <div class="angle-item">
+                            <label>θ₁:</label>
+                            <span id="angle1">0.0</span>°
+                        </div>
+                        <div class="angle-item">
+                            <label>θ₂:</label>
+                            <span id="angle2">0.0</span>°
+                        </div>
+                        <div class="angle-item">
+                            <label>θ₃:</label>
+                            <span id="angle3">0.0</span>°
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Color Sensor -->
+                <div class="color-section">
+                    <h3>Color Sensor</h3>
+                    <div class="color-display">
+                        <div class="color-detected">
+                            <label>Detected:</label>
+                            <span id="colorDetected" class="color-badge">UNKNOWN</span>
+                        </div>
+                        <div class="rgb-bars">
+                            <div class="rgb-item">
+                                <label>R:</label>
+                                <div class="progress-bar">
+                                    <div id="rgbR" class="progress-fill" style="width: 0%"></div>
+                                </div>
+                                <span id="rgbRValue">0</span>
+                            </div>
+                            <div class="rgb-item">
+                                <label>G:</label>
+                                <div class="progress-bar">
+                                    <div id="rgbG" class="progress-fill" style="width: 0%"></div>
+                                </div>
+                                <span id="rgbGValue">0</span>
+                            </div>
+                            <div class="rgb-item">
+                                <label>B:</label>
+                                <div class="progress-bar">
+                                    <div id="rgbB" class="progress-fill" style="width: 0%"></div>
+                                </div>
+                                <span id="rgbBValue">0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Motor Status -->
+                <div class="motor-section">
+                    <h3>Motor Status</h3>
+                    <div class="motor-list">
+                        <div class="motor-item">
+                            <label>Motor 1</label>
+                            <div class="motor-info">
+                                <span id="motor1Homed" class="motor-homed">-</span>
+                                <span id="motor1Angle" class="motor-angle">0°</span>
+                            </div>
+                        </div>
+                        <div class="motor-item">
+                            <label>Motor 2</label>
+                            <div class="motor-info">
+                                <span id="motor2Homed" class="motor-homed">-</span>
+                                <span id="motor2Angle" class="motor-angle">0°</span>
+                            </div>
+                        </div>
+                        <div class="motor-item">
+                            <label>Motor 3</label>
+                            <div class="motor-info">
+                                <span id="motor3Homed" class="motor-homed">-</span>
+                                <span id="motor3Angle" class="motor-angle">0°</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Event Log -->
+                <div class="log-section">
+                    <h3>Event Log</h3>
+                    <div id="eventLog" class="log-container">
+                        <div class="log-item">Waiting for connection...</div>
+                    </div>
+                    <div class="log-actions">
+                        <button onclick="clearLog()" class="btn-small">Clear</button>
+                        <button onclick="exportLog()" class="btn-small">Export</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Connection Modal -->
+        <div id="connectionModal" class="modal">
+            <div class="modal-content">
+                <h2>Connect Robot</h2>
+                <input type="text" id="robotIP" placeholder="IP Address or Tunnel URL (e.g. 192.168.4.1)">
+                <div class="modal-buttons">
+                    <button onclick="connectToRobot()" class="btn-primary">Connect</button>
+                    <button onclick="closeModal()" class="btn-secondary">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/mqtt_client.js"></script>
+    <script src="js/websocket.js"></script>
+    <script src="js/dashboard.js"></script>
+    <script src="js/control.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
+

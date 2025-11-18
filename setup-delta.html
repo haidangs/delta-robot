@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Delta Robot - WiFi Setup</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+        
+        h1 {
+            color: #667eea;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+        }
+        
+        .status {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: bold;
+        }
+        
+        .status.info {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+        
+        .status.success {
+            background: #e8f5e9;
+            color: #388e3c;
+        }
+
+        /* ✅ Enhanced success container styles */
+        .success-container {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: left;
+        }
+
+        .success-container h3 {
+            color: #155724;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .success-container p {
+            margin: 8px 0;
+            color: #155724;
+        }
+
+        .success-container a {
+            color: #0066cc;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .success-container a:hover {
+            text-decoration: underline;
+        }
+
+        .redirect-info {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            margin-top: 15px;
+            text-align: center;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 5px;
+            font-family: inherit;
+        }
+
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #0056b3;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #545b62;
+        }
+
+        #countdown {
+            font-weight: bold;
+            color: #007bff;
+            font-size: 1.2em;
+        }
+
+        .previous-connection {
+            padding: 15px;
+            text-align: center;
+        }
+
+        .previous-connection a {
+            color: #0066cc;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+        
+        .status.error {
+            background: #ffebee;
+            color: #d32f2f;
+        }
+        
+        .status.loading {
+            background: #fff3e0;
+            color: #f57c00;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+        
+        input[type="text"],
+        input[type="password"],
+        select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        
+        input:focus,
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 10px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn:active {
+            transform: translateY(0);
+        }
+        
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        
+        .btn-secondary {
+            background: #757575;
+        }
+        
+        .networks-list {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .network-item {
+            padding: 12px;
+            border-bottom: 1px solid #e0e0e0;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .network-item:hover {
+            background: #f5f5f5;
+        }
+        
+        .network-item:last-child {
+            border-bottom: none;
+        }
+        
+        .network-name {
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .network-rssi {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .rssi-bar {
+            width: 60px;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-left: 10px;
+        }
+        
+        .rssi-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4caf50, #ff9800, #f44336);
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 Delta Robot Setup</h1>
+        <p class="subtitle">Cấu hình WiFi cho robot</p>
+        
+        <div id="status" class="status info">
+            Đang quét WiFi networks...
+        </div>
+        
+        <div id="scanSection">
+            <div class="form-group">
+                <button class="btn btn-secondary" onclick="scanNetworks()">
+                    🔄 Quét lại WiFi
+                </button>
+            </div>
+            
+            <div class="form-group">
+                <label>Chọn WiFi Network:</label>
+                <div id="networksList" class="networks-list">
+                    <div class="loading-spinner"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="setupSection" class="hidden">
+            <div class="form-group">
+                <label>WiFi đã chọn:</label>
+                <div id="selectedNetwork" style="font-weight: bold; color: #667eea; padding: 10px; background: #f8f9ff; border-radius: 5px; border-left: 4px solid #667eea;"></div>
+            </div>
+            
+            <div class="form-group">
+                <label for="password">WiFi Password:</label>
+                <input type="password" id="password" placeholder="Mật khẩu WiFi (để trống nếu là Open WiFi)">
+            </div>
+            
+            <button class="btn" onclick="connectWiFi()">
+                🔌 Kết nối WiFi
+            </button>
+            
+            <button class="btn btn-secondary" onclick="resetSetup()">
+                🔄 Quay lại quét WiFi
+            </button>
+        </div>
+    </div>
+    
+    <script>
+        // Get API URL
+        function getAPIUrl() {
+            const hostname = window.location.hostname;
+            return `http://${hostname}/api`;
+        }
+        
+        // Scan WiFi networks với retry logic cho scan đang diễn ra
+        async function scanNetworks() {
+            const statusDiv = document.getElementById('status');
+            const networksList = document.getElementById('networksList');
+            
+            statusDiv.className = 'status loading';
+            statusDiv.textContent = 'Đang quét WiFi networks...';
+            networksList.innerHTML = '<div class="loading-spinner"></div>';
+            
+            try {
+                // Retry logic để đợi scan hoàn tất
+                let attempts = 0;
+                const maxAttempts = 20; // Tối đa 20 lần (20 giây)
+                
+                while (attempts < maxAttempts) {
+                    const response = await fetch(`${getAPIUrl()}/scan-wifi`);
+                    const data = await response.json();
+                    
+                    // Nếu đang scan, đợi 1 giây và thử lại
+                    if (data.success && data.scanning) {
+                        console.log(`Scan in progress... attempt ${attempts + 1}/${maxAttempts}`);
+                        statusDiv.textContent = `Đang quét WiFi networks... (${attempts + 1}/${maxAttempts})`;
+                        await new Promise(resolve => setTimeout(resolve, 1000)); // Đợi 1 giây
+                        attempts++;
+                        continue;
+                    }
+                    
+                    // Scan hoàn tất
+                    if (data.success && data.networks) {
+                        networksList.innerHTML = '';
+                        
+                        if (data.networks.length === 0) {
+                            networksList.innerHTML = '<p style="text-align: center; color: #666;">Không tìm thấy WiFi network nào</p>';
+                            statusDiv.className = 'status info';
+                            statusDiv.textContent = 'Không tìm thấy WiFi network nào';
+                        } else {
+                            data.networks.forEach(network => {
+                                // network là object JSON từ server, không phải string
+                                const ssid = network.ssid || '';
+                                const rssi = network.rssi || 0;
+                                const encrypted = network.encrypted || false;
+                                
+                                if (!ssid.trim()) return; // Skip empty SSIDs
+                                
+                                const rssiNum = parseInt(rssi);
+                                const rssiPercent = Math.min(Math.max(((rssiNum + 100) / 70) * 100, 0), 100);
+                                
+                                const item = document.createElement('div');
+                                item.className = 'network-item';
+                                item.onclick = () => selectNetwork(ssid);
+                                item.innerHTML = `
+                                    <div>
+                                        <div class="network-name">${ssid} ${encrypted ? '🔒' : '🔓'}</div>
+                                        <div class="network-rssi">${rssi} dBm</div>
+                                    </div>
+                                    <div style="display: flex; align-items: center;">
+                                        <div class="rssi-bar">
+                                            <div class="rssi-fill" style="width: ${rssiPercent}%"></div>
+                                        </div>
+                                    </div>
+                                `;
+                                networksList.appendChild(item);
+                            });
+                            
+                            statusDiv.className = 'status success';
+                            statusDiv.textContent = `Tìm thấy ${data.networks.length} WiFi networks`;
+                        }
+                        return; // Thoát khỏi vòng lặp
+                    } else {
+                        throw new Error(data.error || 'Failed to scan networks');
+                    }
+                }
+                
+                // Nếu timeout
+                throw new Error('Scan timeout - quá thời gian chờ quét WiFi');
+                
+            } catch (error) {
+                console.error('WiFi scan error:', error);
+                statusDiv.className = 'status error';
+                statusDiv.textContent = `Lỗi: ${error.message}`;
+                networksList.innerHTML = '<p style="text-align: center; color: #d32f2f;">Lỗi khi quét WiFi</p>';
+            }
+        }
+        
+        // Variable to store selected SSID
+        let selectedSSID = '';
+        
+        // Select network
+        function selectNetwork(ssid) {
+            selectedSSID = ssid;
+            document.getElementById('selectedNetwork').textContent = `📡 ${ssid}`;
+            document.getElementById('scanSection').classList.add('hidden');
+            document.getElementById('setupSection').classList.remove('hidden');
+            
+            const statusDiv = document.getElementById('status');
+            statusDiv.className = 'status info';
+            statusDiv.textContent = `Đã chọn: ${ssid}. Vui lòng nhập mật khẩu.`;
+        }
+        
+        // Connect WiFi
+        async function connectWiFi() {
+            const statusDiv = document.getElementById('status');
+            const passwordInput = document.getElementById('password');
+            
+            const ssid = selectedSSID;
+            const password = passwordInput.value;
+            
+            if (!ssid) {
+                statusDiv.className = 'status error';
+                statusDiv.textContent = 'Vui lòng chọn một WiFi network';
+                return;
+            }
+            
+            statusDiv.className = 'status loading';
+            statusDiv.textContent = 'Đang kết nối WiFi...';
+            
+            try {
+                const response = await fetch(`${getAPIUrl()}/save-wifi`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        ssid: ssid,
+                        password: password
+                    })
+                });
+                
+                // Check response status
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('Response error:', response.status, errorText);
+                    throw new Error(`Server lỗi (${response.status}): ${errorText.substring(0, 100)}...`);
+                }
+                
+                // Check if response is JSON
+                const contentType = response.headers.get('content-type');
+                if (!contentType || !contentType.includes('application/json')) {
+                    const responseText = await response.text();
+                    console.error('Non-JSON response:', responseText);
+                    throw new Error(`Server trả về HTML thay vì JSON. Response: ${responseText.substring(0, 100)}...`);
+                }
+                
+                const data = await response.json();
+                console.log('WiFi connect response:', data);
+                
+                if (data.success) {
+                    // ✅ Hiển thị thông báo thành công với auto-redirect
+                    const robotIP = data.ip || window.location.hostname;
+                    const controlURL = `http://${robotIP}`;
+                    
+                    statusDiv.className = 'status success';
+                    statusDiv.innerHTML = `
+                        <div class="success-container">
+                            <h3>🎉 Kết nối WiFi thành công!</h3>
+                            <p><strong>SSID:</strong> ${ssid}</p>
+                            <p><strong>IP Address:</strong> ${robotIP}</p>
+                            <p><strong>Control URL:</strong> <a href="${controlURL}" target="_blank">${controlURL}</a></p>
+                            <div class="redirect-info">
+                                <p>🔄 Tự động chuyển hướng sau <span id="countdown">8</span> giây...</p>
+                                <button onclick="redirectNow('${controlURL}')" class="btn btn-primary">Chuyển ngay</button>
+                                <button onclick="stayHere()" class="btn btn-secondary">Ở lại</button>
+                            </div>
+                        </div>
+                    `;
+                    
+                    // ✅ Lưu IP để sử dụng sau
+                    localStorage.setItem('deltaRobotIP', robotIP);
+                    localStorage.setItem('deltaRobotURL', controlURL);
+                    
+                    // ✅ Auto redirect countdown
+                    startCountdown(controlURL);
+                } else {
+                    throw new Error(data.error || 'Kết nối thất bại');
+                }
+            } catch (error) {
+                console.error('WiFi connect error:', error);
+                statusDiv.className = 'status error';
+                statusDiv.textContent = `Lỗi: ${error.message}`;
+            }
+        }
+        
+        // Reset setup
+        function resetSetup() {
+            selectedSSID = '';
+            document.getElementById('selectedNetwork').textContent = '';
+            document.getElementById('password').value = '';
+            document.getElementById('scanSection').classList.remove('hidden');
+            document.getElementById('setupSection').classList.add('hidden');
+            scanNetworks();
+        }
+        
+        // ✅ Countdown và auto redirect functions
+        function startCountdown(redirectURL) {
+            let countdown = 8;
+            const countdownEl = document.getElementById('countdown');
+            let autoRedirect = true;
+            
+            const timer = setInterval(() => {
+                if (!autoRedirect) {
+                    clearInterval(timer);
+                    return;
+                }
+                
+                countdown--;
+                if (countdownEl) {
+                    countdownEl.textContent = countdown;
+                }
+                
+                if (countdown <= 0) {
+                    clearInterval(timer);
+                    window.location.href = redirectURL;
+                }
+            }, 1000);
+            
+            // ✅ Make functions global for buttons
+            window.currentTimer = timer;
+            window.autoRedirectFlag = autoRedirect;
+        }
+        
+        // ✅ Button functions
+        function redirectNow(url) {
+            if (window.currentTimer) {
+                clearInterval(window.currentTimer);
+            }
+            window.location.href = url;
+        }
+        
+        function stayHere() {
+            if (window.currentTimer) {
+                clearInterval(window.currentTimer);
+                window.autoRedirectFlag = false;
+            }
+            
+            const statusDiv = document.getElementById('status');
+            const savedURL = localStorage.getItem('deltaRobotURL');
+            statusDiv.innerHTML = `
+                <div class="status success">
+                    ✅ WiFi đã được lưu thành công!<br>
+                    <strong>Truy cập Delta Robot Control:</strong><br>
+                    <a href="${savedURL}" target="_blank">${savedURL}</a>
+                </div>
+            `;
+        }
+        
+        // Auto scan on load
+        window.addEventListener('load', () => {
+            // ✅ Kiểm tra xem đã có kết nối trước đó không
+            const savedIP = localStorage.getItem('deltaRobotIP');
+            const savedURL = localStorage.getItem('deltaRobotURL');
+            
+            if (savedIP && savedURL) {
+                const statusDiv = document.getElementById('status');
+                statusDiv.className = 'status success';
+                statusDiv.innerHTML = `
+                    <div class="previous-connection">
+                        ✅ Đã kết nối WiFi trước đó!<br>
+                        <strong>IP:</strong> ${savedIP}<br>
+                        <a href="${savedURL}" target="_blank">Truy cập Delta Robot Control</a>
+                    </div>
+                `;
+            }
+            
+            scanNetworks();
+        });
+    </script>
+</body>
+</html>
+
