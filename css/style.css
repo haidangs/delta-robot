@@ -413,6 +413,15 @@ button:active {
     background: rgba(88, 166, 255, 0.15);
 }
 
+.btn-yellow {
+    border-color: rgba(255, 193, 7, 0.3);
+    color: #ffc107;
+}
+
+.btn-yellow:hover {
+    background: rgba(255, 193, 7, 0.15);
+}
+
 .btn-small {
     padding: 8px 16px;
     font-size: 13px;
@@ -638,15 +647,18 @@ select {
     grid-template-columns: repeat(3, 1fr);
     gap: 12px;
     margin-bottom: 20px;
+    min-width: 0; /* Allow grid items to shrink */
 }
 
 .position-item {
     text-align: center;
-    padding: 16px;
+    padding: 12px 8px; /* Reduced padding for smaller screens */
     background: var(--bg-secondary);
     border-radius: 8px;
     border: 1px solid var(--border-color);
     transition: all 0.2s ease;
+    min-width: 0; /* Allow item to shrink */
+    overflow: hidden; /* Prevent overflow */
 }
 
 .position-item:hover {
@@ -675,14 +687,17 @@ select {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 12px;
+    min-width: 0; /* Allow grid items to shrink */
 }
 
 .angle-item {
     text-align: center;
-    padding: 12px;
+    padding: 12px 8px; /* Reduced padding for smaller screens */
     background: var(--bg-secondary);
     border-radius: 8px;
     border: 1px solid var(--border-color);
+    min-width: 0; /* Allow item to shrink */
+    overflow: hidden; /* Prevent overflow */
 }
 
 .angle-item label {
@@ -1032,9 +1047,14 @@ select {
         grid-template-columns: 1fr;
     }
     
-    .position-display,
+    .position-display {
+        grid-template-columns: 1fr 1fr 1fr; /* Keep 3 columns on mobile */
+        gap: 8px; /* Smaller gap on mobile */
+    }
+    
     .angles-display {
-        grid-template-columns: 1fr;
+        grid-template-columns: 1fr 1fr 1fr; /* Keep 3 columns on mobile */
+        gap: 8px; /* Smaller gap on mobile */
     }
     
     .sequence-buttons,
@@ -1045,6 +1065,49 @@ select {
     
     .position-inputs {
         grid-template-columns: 1fr;
+    }
+    
+    .position-item {
+        padding: 10px 6px; /* Even smaller padding on mobile */
+    }
+    
+    .position-item span {
+        font-size: 20px; /* Smaller font on mobile */
+    }
+    
+    .angle-item {
+        padding: 10px 6px; /* Even smaller padding on mobile for angles */
+    }
+    
+    .angle-item span {
+        font-size: 16px; /* Smaller font on mobile for angles */
+    }
+}
+
+/* Extra small screens */
+@media (max-width: 480px) {
+    .position-display {
+        gap: 6px; /* Smaller gap for very small screens */
+    }
+    
+    .position-item {
+        padding: 8px 4px; /* Minimal padding */
+    }
+    
+    .position-item span {
+        font-size: 18px; /* Smaller font for very small screens */
+    }
+    
+    .angles-display {
+        gap: 6px; /* Smaller gap for angles too */
+    }
+    
+    .angle-item {
+        padding: 8px 4px; /* Minimal padding for angles */
+    }
+    
+    .angle-item span {
+        font-size: 14px; /* Smaller font for angles on very small screens */
     }
 }
 

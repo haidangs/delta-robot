@@ -76,12 +76,32 @@ function connectWebSocket() {
                     window.robotState.state = data.robot.state;
                 }
                 if (data.robot && data.robot.angles) {
-                    // ✅ Update angles display
+                    // ✅ Update kinematics angles display (theta)
                     updateAnglesDisplay(data.robot.angles);
                 }
                 if (data.motors) {
                     // ✅ Update motor status
                     updateMotorDisplay(data.motors);
+                }
+                if (data.sensors && data.sensors.color) {
+                    // ✅ Update color sensor
+                    updateColorSensorDisplay(data.sensors.color);
+                }
+                if (data.system) {
+                    // ✅ Update system status
+                    updateSystemStatusDisplay(data.system);
+                }
+                // ✅ Update robot state if present
+                if (data.robot && data.robot.state) {
+                    updateStateDisplay(data.robot.state);
+                }
+                // ✅ Update working status
+                if (data.robot && typeof data.robot.working === 'boolean') {
+                    updateWorkingStatusDisplay(data.robot.working);
+                }
+                // ✅ NEW: Update sequence buttons based on robot state
+                if (typeof updateSequenceButtons === 'function') {
+                    updateSequenceButtons();
                 }
             } catch (e) {
                 console.log('Could not parse WebSocket message as JSON');
@@ -223,10 +243,51 @@ document.addEventListener('DOMContentLoaded', function() {
     // ✅ Restore saved mode
     restoreMode();
     
+    // ✅ Start uptime timer
+    startUptimeTimer();
+    
     setTimeout(function() {
         initConnection();
     }, 1000);
 });
+
+// ✅ NEW: Uptime timer to update continuously
+let startTime = null;
+let localUptimeTimer = null;
+
+function startUptimeTimer() {
+    // Clear existing timer if any
+    if (localUptimeTimer) {
+        clearInterval(localUptimeTimer);
+    }
+    
+    // Update uptime every second
+    localUptimeTimer = setInterval(updateLocalUptime, 1000);
+}
+
+function updateLocalUptime() {
+    if (startTime === null) {
+        // If we haven't received uptime from ESP32 yet, don't show anything
+        return;
+    }
+    
+    // Calculate elapsed time since we got the server uptime
+    const now = Date.now();
+    const elapsedSinceUpdate = Math.floor((now - startTime.clientTime) / 1000);
+    const currentUptime = startTime.serverUptime + elapsedSinceUpdate;
+    
+    // Format uptime as HH:MM:SS
+    const hours = Math.floor(currentUptime / 3600);
+    const minutes = Math.floor((currentUptime % 3600) / 60);
+    const seconds = currentUptime % 60;
+    
+    const uptimeStr = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+    
+    const uptimeEl = document.getElementById('uptime');
+    if (uptimeEl) {
+        uptimeEl.textContent = uptimeStr;
+    }
+}
 
 // ✅ Update position display on web interface
 function updatePositionDisplay(position) {
@@ -264,44 +325,60 @@ function updatePositionDisplay(position) {
     console.log('Updated position display:', position);
 }
 
-// ✅ Update angles display
+// ✅ Update angles display - FIXED: Separate theta angles from motor angles
 function updateAnglesDisplay(angles) {
     const anglesDisplayEl = document.getElementById('currentAngles');
     if (anglesDisplayEl) {
-        anglesDisplayEl.textContent = `Angles: θ₁=${angles.theta1.toFixed(1)}°, θ₂=${angles.theta2.toFixed(1)}°, θ₃=${angles.theta3.toFixed(1)}°`;
+        anglesDisplayEl.textContent = `Kinematics: θ₁=${angles.theta1.toFixed(1)}°, θ₂=${angles.theta2.toFixed(1)}°, θ₃=${angles.theta3.toFixed(1)}°`;
     }
     
-    // Update individual angle displays if they exist
-    const theta1El = document.getElementById('theta1Display');
-    const theta2El = document.getElementById('theta2Display');
-    const theta3El = document.getElementById('theta3Display');
+    // ✅ Update theta angles (kinematics) 
+    const angle1El = document.getElementById('angle1');
+    const angle2El = document.getElementById('angle2');
+    const angle3El = document.getElementById('angle3');
     
-    if (theta1El) theta1El.textContent = angles.theta1.toFixed(1) + '°';
-    if (theta2El) theta2El.textContent = angles.theta2.toFixed(1) + '°';
-    if (theta3El) theta3El.textContent = angles.theta3.toFixed(1) + '°';
+    if (angle1El) angle1El.textContent = angles.theta1.toFixed(1);
+    if (angle2El) angle2El.textContent = angles.theta2.toFixed(1);
+    if (angle3El) angle3El.textContent = angles.theta3.toFixed(1);
     
-    console.log('Updated angles display:', angles);
+    console.log('Updated kinematics angles display:', angles);
 }
 
-// ✅ Update motor status display
+
+// ✅ Fix motor status display - separate homed and angle elements
 function updateMotorDisplay(motors) {
     motors.forEach((motor, index) => {
-        const motorEl = document.getElementById(`motor${index + 1}Status`);
-        if (motorEl) {
-            const status = motor.homed ? 'Homed' : 'Not Homed';
-            const angle = motor.angle ? motor.angle.toFixed(1) + '°' : 'N/A';
-            motorEl.textContent = `Motor ${index + 1}: ${status} (${angle})`;
+        const motorHomedEl = document.getElementById(`motor${index + 1}Homed`);
+        const motorAngleEl = document.getElementById(`motor${index + 1}Angle`);
+        
+        if (motorHomedEl) {
+            motorHomedEl.textContent = motor.homed ? '✓' : '✗';
+            motorHomedEl.className = motor.homed ? 'status-good' : 'status-bad';
+        }
+        
+        if (motorAngleEl) {
+            motorAngleEl.textContent = motor.angle ? motor.angle.toFixed(1) + '°' : '0°';
         }
     });
     
     console.log('Updated motor display:', motors);
 }
 
-// ✅ Update robot state display
+// ✅ Fix robot state display - correct ID
 function updateStateDisplay(state) {
-    const stateEl = document.getElementById('currentState');
+    const stateEl = document.getElementById('robotState');
     if (stateEl) {
-        stateEl.textContent = `State: ${state}`;
+        stateEl.textContent = state;
+        stateEl.className = `robot-state-${state.toLowerCase()}`;
+    }
+}
+
+// ✅ Update working status display
+function updateWorkingStatusDisplay(working) {
+    const workingEl = document.getElementById('isWorking');
+    if (workingEl) {
+        workingEl.textContent = working ? 'Yes' : 'No';
+        workingEl.className = working ? 'status-working' : 'status-idle';
     }
 }
 
@@ -417,6 +494,123 @@ function restoreMode() {
     addLog('THÔNG TIN', `Khôi phục mode: ${savedMode.toUpperCase()}`);
 }
 
+// ✅ Update color sensor display
+function updateColorSensorDisplay(colorData) {
+    // Update detected color
+    const colorDetectedEl = document.getElementById('colorDetected');
+    if (colorDetectedEl && colorData.detected) {
+        colorDetectedEl.textContent = colorData.detected;
+        colorDetectedEl.className = `color-badge color-${colorData.detected.toLowerCase()}`;
+    }
+    
+    // Update RGB values
+    if (colorData.rgb && Array.isArray(colorData.rgb) && colorData.rgb.length >= 3) {
+        const [r, g, b] = colorData.rgb;
+        
+        // Update RGB text values
+        const rgbREl = document.getElementById('rgbRValue');
+        const rgbGEl = document.getElementById('rgbGValue');
+        const rgbBEl = document.getElementById('rgbBValue');
+        
+        if (rgbREl) rgbREl.textContent = r;
+        if (rgbGEl) rgbGEl.textContent = g;
+        if (rgbBEl) rgbBEl.textContent = b;
+        
+        // Update RGB progress bars (0-255 → 0-100%)
+        const rgbRBar = document.getElementById('rgbR');
+        const rgbGBar = document.getElementById('rgbG');
+        const rgbBBar = document.getElementById('rgbB');
+        
+        if (rgbRBar) rgbRBar.style.width = `${(r / 255 * 100).toFixed(1)}%`;
+        if (rgbGBar) rgbGBar.style.width = `${(g / 255 * 100).toFixed(1)}%`;
+        if (rgbBBar) rgbBBar.style.width = `${(b / 255 * 100).toFixed(1)}%`;
+    }
+    
+    console.log('Updated color sensor display:', colorData);
+}
+
+// ✅ Update system status display
+function updateSystemStatusDisplay(systemData) {
+    // ✅ Update uptime baseline from ESP32 (for continuous timer)
+    if (systemData.uptime !== undefined) {
+        startTime = {
+            serverUptime: systemData.uptime,
+            clientTime: Date.now()
+        };
+        // Initial uptime display will be handled by updateLocalUptime timer
+    }
+    
+    // ✅ Update WiFi network name
+    const wifiNetworkEl = document.getElementById('wifiNetwork');
+    if (wifiNetworkEl && systemData.wifi && systemData.wifi.network) {
+        wifiNetworkEl.textContent = systemData.wifi.network;
+    }
+    
+    // Update WiFi RSSI
+    const wifiRSSIEl = document.getElementById('wifiRSSI');
+    if (wifiRSSIEl && systemData.wifi && systemData.wifi.rssi) {
+        wifiRSSIEl.textContent = `${systemData.wifi.rssi} dBm`;
+        
+        // Add signal strength indicator
+        const rssi = systemData.wifi.rssi;
+        let signalClass = 'signal-weak';
+        if (rssi > -50) signalClass = 'signal-excellent';
+        else if (rssi > -60) signalClass = 'signal-good';
+        else if (rssi > -70) signalClass = 'signal-fair';
+        
+        wifiRSSIEl.className = signalClass;
+    }
+    
+    // Update memory usage (if enabled in advanced settings)
+    if (systemData.memory && localStorage.getItem('showMemoryInfo') === 'true') {
+        let memoryEl = document.getElementById('memoryUsage');
+        if (memoryEl) {
+            const freeKB = (systemData.memory.free / 1024).toFixed(1);
+            const largestKB = systemData.memory.largest ? (systemData.memory.largest / 1024).toFixed(1) : 'N/A';
+            memoryEl.textContent = `${freeKB}KB / ${largestKB}KB`;
+            
+            // Color coding based on free memory
+            if (systemData.memory.free < 10000) {
+                memoryEl.className = 'memory-low';
+            } else if (systemData.memory.free < 20000) {
+                memoryEl.className = 'memory-medium';
+            } else {
+                memoryEl.className = 'memory-good';
+            }
+        }
+    }
+    
+    // Update client count (if enabled in advanced settings)
+    if (systemData.clients !== undefined && localStorage.getItem('showClientCount') === 'true') {
+        let clientEl = document.getElementById('clientCount');
+        if (clientEl) {
+            clientEl.textContent = systemData.clients;
+        }
+    }
+    
+    console.log('Updated system status display:', systemData);
+}
+
+// ✅ Enhanced data validation helper
+function validateAndUpdateDisplay(data) {
+    if (!data || typeof data !== 'object') {
+        console.warn('Invalid data received for display update:', data);
+        return false;
+    }
+    
+    // Validate required fields exist
+    const hasValidPosition = data.robot && data.robot.position && 
+        typeof data.robot.position.x === 'number' &&
+        typeof data.robot.position.y === 'number' &&
+        typeof data.robot.position.z === 'number';
+        
+    if (!hasValidPosition) {
+        console.warn('Invalid position data:', data.robot?.position);
+    }
+    
+    return true;
+}
+
 // Export functions globally
 window.moveToPosition = moveToPosition;
 window.homeRobot = homeRobot;
@@ -424,9 +618,15 @@ window.addLog = addLog;
 window.getAPIUrl = getAPIUrl;
 window.updatePositionDisplay = updatePositionDisplay;
 window.updateAnglesDisplay = updateAnglesDisplay;
+window.updateMotorAnglesDisplay = updateMotorAnglesDisplay;
 window.updateMotorDisplay = updateMotorDisplay;
 window.updateStateDisplay = updateStateDisplay;
+window.updateColorSensorDisplay = updateColorSensorDisplay;
+window.updateSystemStatusDisplay = updateSystemStatusDisplay;
+window.validateAndUpdateDisplay = validateAndUpdateDisplay;
 window.setMode = setMode;
 window.currentMode = currentMode;
+window.startUptimeTimer = startUptimeTimer;
+window.updateLocalUptime = updateLocalUptime;
 
 console.log('Simple app.js setup complete');

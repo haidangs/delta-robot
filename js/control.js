@@ -3,33 +3,64 @@
 // ============================================================================
 
 // Configuration
+// ✅ IMPORTANT: Đây là các vị trí làm việc, KHÔNG phải homing thật sự
 const PRESET_POSITIONS = {
-    home: { x: 0, y: 0, z: -300 },
-    pick: { x: 0, y: 0, z: -400 },
-    red: { x: 60, y: 100, z: -350 },
-    blue: { x: -60, y: -100, z: -350 }
+    wait: { x: 0, y: 0, z: -300 },  // ✅ FIXED: Wait Position - vị trí chờ sẵn sàng (NOT true homing)
+    pick: { x: 0, y: 0, z: -480 },  // Pick Position - vị trí nhặt đồ vật
+    red: { x: -120, y: 120, z: -350 },   // ✅ UPDATED: Red Drop Zone - khớp với config.h
+    blue: { x: -120, y: -120, z: -350 }, // ✅ UPDATED: Blue Drop Zone - khớp với config.h
+    yellow: { x: 120, y: -120, z: -350 } // ✅ UPDATED: Yellow Drop Zone - khớp với config.h
 };
 
 // Robot Mode: 'auto' or 'manual'
-// ✅ Load mode từ localStorage hoặc mặc định là 'auto'
-let robotMode = localStorage.getItem('robotMode') || 'auto';
+// ✅ SYNC WITH ESP32: Mode will be synced from ESP32 on page load
+let robotMode = 'manual'; // Default fallback, will be overridden by ESP32
 
-// Initialize relay status và restore mode khi load page
-document.addEventListener('DOMContentLoaded', function() {
-    // ✅ Khôi phục mode từ localStorage
-    if (localStorage.getItem('robotMode')) {
-        const savedMode = localStorage.getItem('robotMode');
-        robotMode = savedMode;
-        // Update UI để hiển thị mode đúng
-        setMode(savedMode, false);  // false = không log (vì đang load)
-    }
-    
-    // Chỉ update relay status nếu đang ở chế độ thủ công
-    setTimeout(() => {
-        if (robotMode === 'manual' && window.updateRelayStatus) {
-            updateRelayStatus(false);  // Mặc định là TẮT
+// ✅ SYNC MODE WITH ESP32: ESP32 is master, web is slave
+async function syncModeWithESP32() {
+    try {
+        // Get ESP32 IP from global variable or tunnel URL
+        let apiUrl;
+        if (window.TUNNEL_URL) {
+            apiUrl = `${window.TUNNEL_URL}/api/get-mode`;
+        } else if (typeof wsServerIP !== 'undefined') {
+            apiUrl = `http://${wsServerIP}/api/get-mode`;
+        } else {
+            console.warn('No ESP32 connection info - using default manual mode');
+            setMode('manual', false);
+            return;
         }
-    }, 1000);
+        
+        const response = await fetch(apiUrl, {
+            method: 'GET',
+            headers: { 'Content-Type': 'application/json' }
+        });
+        
+        const data = await response.json();
+        if (data.success && data.mode) {
+            console.log(`✅ Synced mode with ESP32: ${data.mode}`);
+            setMode(data.mode, false); // false = don't log (initial sync)
+        } else {
+            console.warn('Failed to get mode from ESP32 - using manual');
+            setMode('manual', false);
+        }
+    } catch (error) {
+        console.error('Error syncing mode with ESP32:', error);
+        setMode('manual', false); // Fallback to manual
+    }
+}
+
+// Initialize and sync with ESP32 on page load
+document.addEventListener('DOMContentLoaded', function() {
+    // ✅ SYNC MODE FIRST, then initialize everything else
+    syncModeWithESP32().then(() => {
+        // Initialize relay status after mode is synced
+        setTimeout(() => {
+            if (robotMode === 'manual' && window.updateRelayStatus) {
+                updateRelayStatus(false);  // Default OFF
+            }
+        }, 500);
+    });
 });
 
 // ============================================================================
@@ -39,10 +70,37 @@ document.addEventListener('DOMContentLoaded', function() {
 // MODE CONTROL
 // ============================================================================
 function setMode(mode, logChange = true) {
+    // ✅ Get previous mode
+    const previousMode = robotMode || 'manual';
+    
+    // Update local variables (remove localStorage dependency)
     robotMode = mode;
     
-    // ✅ Lưu mode vào localStorage để persist khi reload
-    localStorage.setItem('robotMode', mode);
+    // ✅ SYNC WITH ESP32: Send mode change to ESP32 (except during initial sync)
+    if (logChange && typeof wsServerIP !== 'undefined') {
+        const modeChangeData = {
+            command: 'set_mode',
+            mode: mode
+        };
+        
+        // Send via WebSocket if available, or REST API
+        if (window.ws && window.ws.readyState === WebSocket.OPEN) {
+            window.ws.send(JSON.stringify(modeChangeData));
+        } else {
+            // Fallback to REST API
+            const apiUrl = window.TUNNEL_URL ? 
+                `${window.TUNNEL_URL}/api/set-mode` : 
+                `http://${wsServerIP}/api/set-mode`;
+            
+            fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mode: mode })
+            }).catch(error => {
+                console.error('Failed to sync mode with ESP32:', error);
+            });
+        }
+    }
     
     // Update UI
     const autoBtn = document.getElementById('modeAuto');
@@ -58,8 +116,19 @@ function setMode(mode, logChange = true) {
         manualControls.style.display = 'none';
         currentModeSpan.textContent = 'Auto';
         
-        // ✅ Không cần dừng sequence khi chuyển sang auto
-        // User có thể tiếp tục sequence đang chạy
+        // ✅ REMOVED: No forced homing when switching to Auto mode
+        // ✅ NEW: Reset button state when mode changes
+        if (logChange) {
+            window.hasStartedOnce = false; // Reset start history on mode change
+            console.log('🔄 Mode changed - Reset button state to START');
+            
+            // Update buttons immediately after mode change
+            setTimeout(() => {
+                if (typeof updateSequenceButtons === 'function') {
+                    updateSequenceButtons();
+                }
+            }, 100);
+        }
     } else {
         autoBtn.classList.remove('active');
         manualBtn.classList.add('active');
@@ -126,11 +195,11 @@ function jog(axis, direction) {
     // ✅ Calculate new position với limits
     let newPos = { ...currentPos };
     if (axis === 'x') {
-        newPos.x = Math.max(-50, Math.min(50, currentPos.x + distance));
+        newPos.x = Math.max(-150, Math.min(150, currentPos.x + distance)); // ✅ Expanded X: -150 to +150
     } else if (axis === 'y') {
-        newPos.y = Math.max(-50, Math.min(50, currentPos.y + distance));
+        newPos.y = Math.max(-150, Math.min(150, currentPos.y + distance)); // ✅ Expanded Y: -150 to +150  
     } else if (axis === 'z') {
-        newPos.z = Math.max(-400, Math.min(-200, currentPos.z + distance));
+        newPos.z = Math.max(-500, Math.min(-150, currentPos.z + distance)); // ✅ Expanded Z: -500 to -150
     }
     
     // ✅ SAVE current position for potential revert
@@ -201,9 +270,9 @@ function moveToAbsolutePosition(x, y, z) {
         return;
     }
     
-    // ✅ OPTIMIZED FETCH with timeout
+    // ✅ FIXED: Extended timeout for complex motions
     const controller = new AbortController();
-    setTimeout(() => controller.abort(), 2000); // 2s timeout
+    setTimeout(() => controller.abort(), 30000); // 30s timeout for move commands
     
     fetch(apiUrl, {
         method: 'POST',
@@ -279,9 +348,9 @@ function moveToAbsolutePositionOptimizedWithSync(x, y, z, originalPos) {
         return;
     }
     
-    // ✅ FAST FETCH with 1s timeout for jog commands
+    // ✅ FIXED: Extended timeout for jog commands too
     const controller = new AbortController();
-    setTimeout(() => controller.abort(), 1000); // 1s timeout for jog
+    setTimeout(() => controller.abort(), 15000); // 15s timeout for jog commands
     
     fetch(apiUrl, {
         method: 'POST',
@@ -329,12 +398,22 @@ function goToPreset(presetName) {
         return;
     }
     
+    // ✅ CRITICAL FIX: Don't update position immediately - let ESP32 update it after movement
+    // The issue was that we updated local position before ESP32 actually moved
+    // This caused jog controls to use the preset position instead of actual position
+    
     moveToAbsolutePosition(pos.x, pos.y, pos.z);
+    
+    // ✅ Request actual position from ESP32 after movement starts
+    setTimeout(() => {
+        requestStatus();  // Get real position from ESP32
+    }, 500);  // Wait 500ms for movement to start
     const presetNames = {
-        'home': 'nhà',
+        'wait': 'chờ',  // ✅ FIXED: Changed from 'nhà' to 'chờ' for wait position
         'pick': 'nhặt',
         'red': 'thả đỏ',
-        'blue': 'thả xanh'
+        'blue': 'thả xanh',
+        'yellow': 'thả vàng'  // ✅ NEW: Yellow drop zone name
     };
     addLog('THÔNG TIN', `Đang di chuyển đến vị trí ${presetNames[presetName] || presetName}`);
 }
@@ -343,12 +422,16 @@ function goToPreset(presetName) {
 // SEQUENCE CONTROL
 // ============================================================================
 function startSequence() {
+    // ✅ ENHANCED: Dynamic START/RESUME based on robot state
+    const isCurrentlyPaused = (window.robotState && window.robotState.state === 'PAUSED');
+    const actionText = isCurrentlyPaused ? 'RESUME' : 'START';
+    
     // ✅ Dùng MQTT nếu remote
     if (window.shouldUseMQTT && window.shouldUseMQTT() && window.getMQTTConnectionStatus && window.getMQTTConnectionStatus()) {
         if (window.sendMQTTCommand) {
             window.sendMQTTCommand('start');
         }
-        addLog('THÔNG TIN', 'Đang gửi lệnh bắt đầu qua MQTT');
+        addLog('THÔNG TIN', `Đang gửi lệnh ${actionText.toLowerCase()} qua MQTT`);
         return;
     }
     
@@ -368,24 +451,33 @@ function startSequence() {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            addLog('THÔNG TIN', 'Đã bắt đầu chuỗi');
+            addLog('THÔNG TIN', `Đã ${actionText.toLowerCase()} chuỗi`);
+            
+            // ✅ Mark that START has been pressed (for Resume button logic)
+            if (!isCurrentlyPaused) {
+                window.hasStartedOnce = true;
+            }
+            
+            // ✅ Update button states immediately
+            updateSequenceButtons();
         } else {
-            addLog('LỖI', `Bắt đầu thất bại: ${data.error || 'Lỗi không xác định'}`);
+            addLog('LỖI', `${actionText} thất bại: ${data.error || 'Lỗi không xác định'}`);
         }
     })
     .catch(error => {
         console.error('Error:', error);
-        addLog('LỖI', 'Không thể gửi lệnh bắt đầu');
+        addLog('LỖI', `Không thể gửi lệnh ${actionText.toLowerCase()}`);
     });
 }
 
 function stopSequence() {
+    // ✅ ENHANCED: Always PAUSE (not stop completely)
     // ✅ Dùng MQTT nếu remote
     if (window.shouldUseMQTT && window.shouldUseMQTT() && window.getMQTTConnectionStatus && window.getMQTTConnectionStatus()) {
         if (window.sendMQTTCommand) {
             window.sendMQTTCommand('stop');
         }
-        addLog('THÔNG TIN', 'Đang gửi lệnh dừng qua MQTT');
+        addLog('THÔNG TIN', 'Đang gửi lệnh tạm dừng qua MQTT');
         return;
     }
     
@@ -405,21 +497,83 @@ function stopSequence() {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            addLog('INFO', 'Sequence stopped');
+            addLog('THÔNG TIN', 'Đã tạm dừng hệ thống');
             
-            // ✅ Request status ngay sau khi stop để đảm bảo nhận position cuối cùng
-            // Robot có thể đang di chuyển, cần đợi một chút để position được cập nhật
+            // ✅ Update button states immediately
+            updateSequenceButtons();
+            
+            // ✅ Request status để cập nhật UI
             setTimeout(() => {
                 requestStatus();
-            }, 200);  // Đợi 200ms để robot cập nhật position cuối cùng
+            }, 200);
         } else {
-            addLog('ERROR', `Stop failed: ${data.error || 'Unknown error'}`);
+            addLog('LỖI', `Tạm dừng thất bại: ${data.error || 'Lỗi không xác định'}`);
         }
     })
     .catch(error => {
         console.error('Error:', error);
-        addLog('ERROR', 'Cannot send stop command');
+        addLog('LỖI', 'Không thể gửi lệnh tạm dừng');
     });
+}
+
+// ✅ NEW: Update sequence button labels and states based on robot state
+function updateSequenceButtons() {
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    
+    if (!startBtn || !stopBtn) return; // Elements not found
+    
+    // ✅ Determine robot state
+    const robotState = window.robotState?.state || 'UNKNOWN';
+    const isWorking = window.robotState?.working || false;
+    const isPaused = (robotState === 'PAUSED');
+    
+    // ✅ DEBUG: Log button update activity
+    console.log(`🔄 Updating sequence buttons: state=${robotState}, working=${isWorking}, paused=${isPaused}`);
+    
+    // ✅ ENHANCED: Smart button text based on robot state and history
+    const hasEverStarted = (window.hasStartedOnce === true); // Track if START was pressed before
+    
+    if (isPaused) {
+        // System is paused - show RESUME button
+        startBtn.textContent = 'Resume';
+        startBtn.disabled = false;
+        stopBtn.textContent = 'Pause';
+        stopBtn.disabled = true; // Already paused
+        console.log('✅ Buttons updated: [Resume] enabled, [Pause] disabled');
+    } else if (isWorking || ['SCANNING', 'PICKING', 'MOVING_TO_DROP', 'DROPPING', 'RETURNING'].includes(robotState)) {
+        // System is working - show RESUME (disabled) and PAUSE
+        startBtn.textContent = 'Resume';
+        startBtn.disabled = true; // Already started
+        stopBtn.textContent = 'Pause';
+        stopBtn.disabled = false;
+        console.log('✅ Buttons updated: [Resume] disabled, [Pause] enabled');
+    } else if (robotState === 'HOMING') {
+        // System is homing - reset to START state
+        startBtn.textContent = 'Start';
+        startBtn.disabled = true; // Can't start during homing
+        stopBtn.textContent = 'Pause';
+        stopBtn.disabled = true;
+        window.hasStartedOnce = false; // Reset start history
+        console.log('✅ Buttons updated: Homing state - [Start] disabled, [Pause] disabled');
+    } else {
+        // System is idle
+        if (hasEverStarted && robotState === 'IDLE') {
+            // Has started before and now idle - show RESUME
+            startBtn.textContent = 'Resume';
+            startBtn.disabled = false;
+            stopBtn.textContent = 'Pause';
+            stopBtn.disabled = true;
+            console.log('✅ Buttons updated: [Resume] enabled (idle after start), [Pause] disabled');
+        } else {
+            // Fresh state or never started - show START
+            startBtn.textContent = 'Start';
+            startBtn.disabled = false;
+            stopBtn.textContent = 'Pause';
+            stopBtn.disabled = true;
+            console.log('✅ Buttons updated: [Start] enabled (fresh), [Pause] disabled');
+        }
+    }
 }
 
 // ============================================================================
@@ -524,79 +678,6 @@ function updateRobotStateFromStatus(data) {
     // UI sẽ được cập nhật tự động qua updateStatus() loop
 }
 
-function pauseSequence() {
-    // ✅ Dùng MQTT nếu remote
-    if (window.shouldUseMQTT && window.shouldUseMQTT() && window.getMQTTConnectionStatus && window.getMQTTConnectionStatus()) {
-        if (window.sendMQTTCommand) {
-            window.sendMQTTCommand('pause');
-        }
-        addLog('THÔNG TIN', 'Đang gửi lệnh tạm dừng qua MQTT');
-        return;
-    }
-    
-    if (!wsServerIP && !window.TUNNEL_URL) {
-        alert('Chưa kết nối robot');
-        return;
-    }
-    
-    const apiUrl = window.TUNNEL_URL ? `${window.TUNNEL_URL}/api/pause` : `http://${wsServerIP}/api/pause`;
-    
-    fetch(apiUrl, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        }
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            addLog('THÔNG TIN', 'Đã tạm dừng chuỗi');
-        } else {
-            addLog('LỖI', `Tạm dừng thất bại: ${data.error || 'Lỗi không xác định'}`);
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        addLog('LỖI', 'Không thể gửi lệnh tạm dừng');
-    });
-}
-
-function resumeSequence() {
-    // ✅ Dùng MQTT nếu remote
-    if (window.shouldUseMQTT && window.shouldUseMQTT() && window.getMQTTConnectionStatus && window.getMQTTConnectionStatus()) {
-        if (window.sendMQTTCommand) {
-            window.sendMQTTCommand('resume');
-        }
-        addLog('THÔNG TIN', 'Đang gửi lệnh tiếp tục qua MQTT');
-        return;
-    }
-    
-    if (!wsServerIP && !window.TUNNEL_URL) {
-        alert('Chưa kết nối robot');
-        return;
-    }
-    
-    const apiUrl = window.TUNNEL_URL ? `${window.TUNNEL_URL}/api/resume` : `http://${wsServerIP}/api/resume`;
-    
-    fetch(apiUrl, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        }
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            addLog('THÔNG TIN', 'Đã tiếp tục chuỗi');
-        } else {
-            addLog('LỖI', `Tiếp tục thất bại: ${data.error || 'Lỗi không xác định'}`);
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        addLog('LỖI', 'Không thể gửi lệnh tiếp tục');
-    });
-}
 
 // ============================================================================
 // SYSTEM CONTROL
@@ -673,7 +754,7 @@ function setRelay(on) {
         headers: {
             'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ on: on })
+        body: JSON.stringify({ state: on })
     })
     .then(response => response.json())
     .then(data => {
@@ -715,6 +796,7 @@ function updateRelayStatus(on) {
 // Export function globally để app.js và các file khác có thể gọi
 window.updateRelayStatus = updateRelayStatus;
 window.requestStatus = requestStatus;  // ✅ Export để mqtt_client.js và app.js có thể gọi
+window.updateSequenceButtons = updateSequenceButtons;  // ✅ NEW: Export sequence button updater
 
 // ============================================================================
 // EMERGENCY STOP

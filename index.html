@@ -49,10 +49,8 @@
                             Automatic color detection and object sorting
                         </p>
                         <div class="sequence-buttons">
-                            <button onclick="startSequence()" class="btn-start">Start</button>
-                            <button onclick="stopSequence()" class="btn-stop">Stop</button>
-                            <button onclick="pauseSequence()" class="btn-pause">Pause</button>
-                            <button onclick="resumeSequence()" class="btn-resume">Resume</button>
+                            <button id="startBtn" onclick="startSequence()" class="btn-start">Start</button>
+                            <button id="stopBtn" onclick="stopSequence()" class="btn-stop">Pause</button>
                         </div>
                     </div>
                 </div>
@@ -63,10 +61,11 @@
                     <div class="control-section">
                         <h3>Quick Positions</h3>
                         <div class="preset-buttons">
-                            <button onclick="goToPreset('home')" class="btn-preset">Home</button>
-                            <button onclick="goToPreset('pick')" class="btn-preset">Pick</button>
+                            <button onclick="goToPreset('wait')" class="btn-preset">Wait Position</button>
+                            <button onclick="goToPreset('pick')" class="btn-preset">Pick Position</button>
                             <button onclick="goToPreset('red')" class="btn-preset btn-red">Red Drop</button>
                             <button onclick="goToPreset('blue')" class="btn-preset btn-blue">Blue Drop</button>
+                            <button onclick="goToPreset('yellow')" class="btn-preset btn-yellow">Yellow Drop</button>
                         </div>
                     </div>
 
@@ -141,8 +140,8 @@
                 <!-- System Control -->
                 <div class="control-section">
                     <h3>System Control</h3>
-                    <button onclick="homeRobot()" class="btn-home">Home Position</button>
-                    <button onclick="emergencyStop()" class="btn-danger">Emergency Stop</button>
+                    <button onclick="homeRobot()" class="btn-home">🏠 True Homing (Endstop)</button>
+                    <button onclick="showAdvancedModal()" class="btn-secondary">⚙️ Advanced</button>
                 </div>
             </div>
 
@@ -153,16 +152,12 @@
                     <h2>Status</h2>
                     <div class="status-grid">
                         <div class="status-item">
-                            <label>Robot State</label>
-                            <span id="robotState">-</span>
-                        </div>
-                        <div class="status-item">
-                            <label>Uptime</label>
+                            <label>Operation Time</label>
                             <span id="uptime">00:00:00</span>
                         </div>
                         <div class="status-item">
-                            <label>WiFi Signal</label>
-                            <span id="wifiRSSI">-</span>
+                            <label>WiFi Network</label>
+                            <span id="wifiNetwork">-</span>
                         </div>
                     </div>
                     <div id="homedWarning" class="warning-box" style="display: none;">
@@ -201,6 +196,7 @@
                             <span id="angle3">0.0</span>°
                         </div>
                     </div>
+                    
                 </div>
 
                 <!-- Color Sensor -->
@@ -237,33 +233,6 @@
                     </div>
                 </div>
 
-                <!-- Motor Status -->
-                <div class="motor-section">
-                    <h3>Motor Status</h3>
-                    <div class="motor-list">
-                        <div class="motor-item">
-                            <label>Motor 1</label>
-                            <div class="motor-info">
-                                <span id="motor1Homed" class="motor-homed">-</span>
-                                <span id="motor1Angle" class="motor-angle">0°</span>
-                            </div>
-                        </div>
-                        <div class="motor-item">
-                            <label>Motor 2</label>
-                            <div class="motor-info">
-                                <span id="motor2Homed" class="motor-homed">-</span>
-                                <span id="motor2Angle" class="motor-angle">0°</span>
-                            </div>
-                        </div>
-                        <div class="motor-item">
-                            <label>Motor 3</label>
-                            <div class="motor-info">
-                                <span id="motor3Homed" class="motor-homed">-</span>
-                                <span id="motor3Angle" class="motor-angle">0°</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
 
                 <!-- Event Log -->
                 <div class="log-section">
@@ -279,14 +248,45 @@
             </div>
         </div>
 
-        <!-- Connection Modal -->
-        <div id="connectionModal" class="modal">
+        <!-- Advanced Settings Modal -->
+        <div id="advancedModal" class="modal">
             <div class="modal-content">
-                <h2>Connect Robot</h2>
-                <input type="text" id="robotIP" placeholder="IP Address or Tunnel URL (e.g. 192.168.4.1)">
+                <h2>⚙️ Advanced Settings</h2>
+                
+                <div class="settings-section">
+                    <h3>🌐 Connection Settings</h3>
+                    <label>Robot IP Address:</label>
+                    <input type="text" id="robotIP" placeholder="192.168.4.1 or ngrok URL" value="">
+                    <small>Current: <span id="currentIP">Auto-detected</span></small>
+                </div>
+                
+                <div class="settings-section">
+                    <h3>📊 System Settings</h3>
+                    <label>
+                        <input type="checkbox" id="showMemoryInfo"> Show memory usage
+                    </label>
+                    <label>
+                        <input type="checkbox" id="showClientCount"> Show client count
+                    </label>
+                    <label>
+                        <input type="checkbox" id="enableVerboseLog"> Verbose logging
+                    </label>
+                </div>
+                
+                <div class="settings-section">
+                    <h3>🔄 Update Intervals</h3>
+                    <label>Status update frequency:</label>
+                    <select id="updateFrequency">
+                        <option value="1000">1 second (Fast)</option>
+                        <option value="2000" selected>2 seconds (Normal)</option>
+                        <option value="5000">5 seconds (Slow)</option>
+                    </select>
+                </div>
+                
                 <div class="modal-buttons">
-                    <button onclick="connectToRobot()" class="btn-primary">Connect</button>
-                    <button onclick="closeModal()" class="btn-secondary">Cancel</button>
+                    <button onclick="applyAdvancedSettings()" class="btn-primary">Apply</button>
+                    <button onclick="reconnectToRobot()" class="btn-secondary">Reconnect</button>
+                    <button onclick="closeAdvancedModal()" class="btn-secondary">Close</button>
                 </div>
             </div>
         </div>
